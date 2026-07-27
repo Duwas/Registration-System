@@ -1,0 +1,170 @@
+CREATE DATABASE IF NOT EXISTS quanlydetai CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE quanlydetai;
+
+CREATE TABLE TaiKhoan (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    email VARCHAR(100) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    role TINYINT NOT NULL COMMENT '1=SV, 2=GV, 3=Admin',
+    status TINYINT NOT NULL DEFAULT 1 COMMENT '1=Active, 0=Locked',
+    soDienThoai VARCHAR(15),
+    lop NVARCHAR(100) COMMENT 'Dành cho sinh viên',
+    boMon NVARCHAR(100) COMMENT 'Dành cho giảng viên',
+    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Thêm tài khoản admin mặc định (password: admin123)
+INSERT INTO TaiKhoan (username, email, password, role, status) VALUES 
+('admin', 'admin@example.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 3, 1);
+
+CREATE TABLE HocPhan (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    maHocPhan VARCHAR(20) NOT NULL UNIQUE,
+    tenHocPhan VARCHAR(100) NOT NULL,
+    hocKy INT NOT NULL,
+    namHoc VARCHAR(9) NOT NULL
+);
+
+CREATE TABLE LopHocPhan (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    maLop VARCHAR(50) NOT NULL UNIQUE,
+    tenLop VARCHAR(100) NOT NULL,
+    hocPhanID INT NOT NULL,
+    taiKhoanID INT NOT NULL COMMENT 'Giảng viên phụ trách',
+    FOREIGN KEY (hocPhanID) REFERENCES HocPhan(id) ON DELETE CASCADE,
+    FOREIGN KEY (taiKhoanID) REFERENCES TaiKhoan(id) ON DELETE CASCADE
+);
+
+CREATE TABLE DanhSachLop (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    lopHocPhanID INT NOT NULL,
+    taiKhoanID INT NOT NULL COMMENT 'Sinh viên',
+    FOREIGN KEY (lopHocPhanID) REFERENCES LopHocPhan(id) ON DELETE CASCADE,
+    FOREIGN KEY (taiKhoanID) REFERENCES TaiKhoan(id) ON DELETE CASCADE,
+    UNIQUE(lopHocPhanID, taiKhoanID)
+);
+
+CREATE TABLE Nhom (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenNhom VARCHAR(100) NOT NULL,
+    lopHocPhanID INT NOT NULL,
+    truongNhomID INT NOT NULL COMMENT 'Sinh viên trưởng nhóm',
+    gioiHanThanhVien INT NOT NULL DEFAULT 5 COMMENT 'Giới hạn thành viên do SV đặt khi tạo nhóm',
+    trangThai ENUM('ACTIVE', 'LOCKED') DEFAULT 'ACTIVE',
+    ngayTao DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (lopHocPhanID) REFERENCES LopHocPhan(id) ON DELETE CASCADE,
+    FOREIGN KEY (truongNhomID) REFERENCES TaiKhoan(id) ON DELETE CASCADE
+);
+
+CREATE TABLE DonXinVaoNhom (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nhomID INT NOT NULL,
+    taiKhoanID INT NOT NULL,
+    loiNhan TEXT,
+    trangThai TINYINT DEFAULT 0 COMMENT '0-Chờ, 1-Đồng ý, 2-Từ chối',
+    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (nhomID) REFERENCES Nhom(id) ON DELETE CASCADE,
+    FOREIGN KEY (taiKhoanID) REFERENCES TaiKhoan(id) ON DELETE CASCADE
+);
+
+CREATE TABLE ThanhVienNhom (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nhomID INT NOT NULL,
+    taiKhoanID INT NOT NULL,
+    vaiTro VARCHAR(30) DEFAULT 'Thành viên',
+    FOREIGN KEY (nhomID) REFERENCES Nhom(id) ON DELETE CASCADE,
+    FOREIGN KEY (taiKhoanID) REFERENCES TaiKhoan(id) ON DELETE CASCADE,
+    UNIQUE(nhomID, taiKhoanID)
+);
+
+CREATE TABLE LoiMoiNhom (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nhomID INT NOT NULL,
+    taiKhoanID INT NOT NULL,
+    trangThai ENUM('CHO', 'CHAP_NHAN', 'TU_CHOI') DEFAULT 'CHO',
+    ngayGui DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (nhomID) REFERENCES Nhom(id) ON DELETE CASCADE,
+    FOREIGN KEY (taiKhoanID) REFERENCES TaiKhoan(id) ON DELETE CASCADE
+);
+
+CREATE TABLE DotDangKy (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    taiKhoanID INT NOT NULL COMMENT 'GV tạo đợt',
+    tenDot VARCHAR(100) NOT NULL,
+    hocPhanID INT NOT NULL,
+    ngayBatDau DATETIME NOT NULL,
+    ngayKetThuc DATETIME NOT NULL,
+    soThanhVienMin INT NOT NULL DEFAULT 1,
+    soThanhVienMax INT NOT NULL DEFAULT 5,
+    choPhepDeXuat BOOLEAN DEFAULT TRUE,
+    trangThai ENUM('SAP_DIEN_RA', 'DANG_MO', 'DA_DONG') DEFAULT 'SAP_DIEN_RA',
+    ghiChu TEXT,
+    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (taiKhoanID) REFERENCES TaiKhoan(id) ON DELETE CASCADE,
+    FOREIGN KEY (hocPhanID) REFERENCES HocPhan(id) ON DELETE CASCADE
+);
+
+CREATE TABLE DotDangKy_LopHocPhan (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    dotDangKyID INT NOT NULL,
+    lopHocPhanID INT NOT NULL,
+    FOREIGN KEY (dotDangKyID) REFERENCES DotDangKy(id) ON DELETE CASCADE,
+    FOREIGN KEY (lopHocPhanID) REFERENCES LopHocPhan(id) ON DELETE CASCADE
+);
+
+CREATE TABLE DeTaiDetail (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenDeTai VARCHAR(255) NOT NULL,
+    hocPhanID INT NOT NULL,
+    moTa TEXT,
+    lyDoDeXuat TEXT,
+    phanHoiGV TEXT,
+    trangThai VARCHAR(30) COMMENT 'CHO_DUYET, DA_DUYET, YEU_CAU_SUA, TU_CHOI',
+    maxGroup INT DEFAULT 1,
+    currentGroup INT DEFAULT 0,
+    FOREIGN KEY (hocPhanID) REFERENCES HocPhan(id) ON DELETE CASCADE
+);
+
+CREATE TABLE DeTai (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    taiKhoanID INT COMMENT 'GV phụ trách',
+    loaiDeTai ENUM('GIANG_VIEN', 'DE_XUAT') NOT NULL,
+    currentVersionID INT,
+    createdBy INT NOT NULL,
+    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (taiKhoanID) REFERENCES TaiKhoan(id) ON DELETE SET NULL,
+    FOREIGN KEY (createdBy) REFERENCES TaiKhoan(id) ON DELETE CASCADE
+);
+
+CREATE TABLE DeTaiVersion (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    deTaiID INT NOT NULL,
+    version INT NOT NULL,
+    detailID INT NOT NULL,
+    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (deTaiID) REFERENCES DeTai(id) ON DELETE CASCADE,
+    FOREIGN KEY (detailID) REFERENCES DeTaiDetail(id) ON DELETE CASCADE
+);
+
+ALTER TABLE DeTai ADD CONSTRAINT fk_detai_version FOREIGN KEY (currentVersionID) REFERENCES DeTaiVersion(id) ON DELETE SET NULL;
+
+CREATE TABLE DangKyDeTai (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nhomID INT NOT NULL,
+    deTaiID INT NOT NULL,
+    ngayDangKy DATETIME DEFAULT CURRENT_TIMESTAMP,
+    trangThai VARCHAR(30) DEFAULT 'CHO_DUYET' COMMENT 'CHO_DUYET, DA_DUYET, TU_CHOI',
+    FOREIGN KEY (nhomID) REFERENCES Nhom(id) ON DELETE CASCADE,
+    FOREIGN KEY (deTaiID) REFERENCES DeTai(id) ON DELETE CASCADE
+);
+
+CREATE TABLE ThongBao (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    taiKhoanID INT NOT NULL,
+    noiDung TEXT NOT NULL,
+    duongDan VARCHAR(255),
+    ngayGui DATETIME DEFAULT CURRENT_TIMESTAMP,
+    daDoc BOOLEAN DEFAULT FALSE,
+    FOREIGN KEY (taiKhoanID) REFERENCES TaiKhoan(id) ON DELETE CASCADE
+);
