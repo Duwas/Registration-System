@@ -334,7 +334,8 @@ if ($myGroup) {
     // Lấy danh sách các nhóm khác trong lớp để xin vào
     $qOtherGroups = "SELECT n.*, t.username as truongNhom, 
                      (SELECT COUNT(*) FROM ThanhVienNhom WHERE nhomID = n.id) as currentMembers,
-                     (SELECT trangThai FROM DonXinVaoNhom WHERE nhomID = n.id AND taiKhoanID = ? ORDER BY id DESC LIMIT 1) as requestStatus
+                     (SELECT trangThai FROM DonXinVaoNhom WHERE nhomID = n.id AND taiKhoanID = ? ORDER BY id DESC LIMIT 1) as requestStatus,
+                     (SELECT trangThai FROM DangKyDeTai WHERE nhomID = n.id LIMIT 1) as topicStatus
                      FROM Nhom n 
                      JOIN TaiKhoan t ON n.truongNhomID = t.id
                      WHERE n.lopHocPhanID = ?";
@@ -629,6 +630,8 @@ require_once '../includes/header.php';
                                     <button type="submit" class="btn btn-danger btn-sm px-3" title="Hủy yêu cầu"><i class="bi bi-x-circle"></i></button>
                                 </form>
                             </div>
+                        <?php elseif(!empty($og['topicStatus']) && in_array($og['topicStatus'], ['CHO_DUYET', 'DA_DUYET'])): ?>
+                            <button class="btn btn-secondary btn-sm w-100 disabled" title="Nhóm này đã chốt đề tài"><i class="bi bi-lock-fill"></i> Đã chốt đề tài</button>
                         <?php elseif($og['requestStatus'] === 1): ?>
                             <button class="btn btn-secondary btn-sm w-100 disabled" title="Bạn đã từng tham gia nhóm này">Đã từng tham gia</button>
                         <?php elseif($og['currentMembers'] < $og['gioiHanThanhVien']): ?>

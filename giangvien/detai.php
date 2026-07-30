@@ -154,6 +154,7 @@ foreach ($deTais as &$dt) {
         $dt['versionHistory'] = $stmtHist->fetchAll(PDO::FETCH_ASSOC);
     }
 }
+unset($dt);
 
 // Lấy danh sách đợt đăng ký của GV
 $qDot = "SELECT d.id, d.tenDot, d.trangThai, h.tenHocPhan 
