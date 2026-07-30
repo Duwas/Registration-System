@@ -11,11 +11,11 @@ $gvID = $_SESSION['user_id'];
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $action = $_POST['action'] ?? '';
-
+    
     if ($action == 'create') {
         $tenDeTai = $_POST['tenDeTai'];
         $dotDangKyID = $_POST['dotDangKyID'];
-
+        
         // Lấy hocPhanID từ DotDangKy
         $stmtHP = $conn->prepare("SELECT hocPhanID FROM DotDangKy WHERE id = ?");
         $stmtHP->execute([$dotDangKyID]);
@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
         $moTa = $_POST['moTa'];
         $maxGroup = (int)$_POST['maxGroup'];
-
+        
         $conn->beginTransaction();
         try {
             // 1. Insert DeTaiDetail
@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $conn->commit();
             header("Location: detai.php?success=created");
             exit();
-        } catch (PDOException $e) {
+        } catch(PDOException $e) {
             $conn->rollBack();
             die($e->getMessage());
         }
@@ -76,10 +76,28 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     } elseif ($action == 'update_max_group') {
         $detailID = $_POST['detail_id'];
         $maxGroup = $_POST['maxGroup'];
-
+        
         $conn->prepare("UPDATE DeTaiDetail SET maxGroup = ? WHERE id = ?")->execute([$maxGroup, $detailID]);
-
+        
         header("Location: detai.php?success=updated_max_group");
+        exit();
+    } elseif ($action == 'delete') {
+        $deTaiID = $_POST['deTaiID'];
+        // Chỉ xóa được nếu chưa có nhóm nào
+        $stmt = $conn->prepare("SELECT d.id FROM DeTai d JOIN DeTaiVersion v ON d.currentVersionID = v.id JOIN DeTaiDetail dt ON v.detailID = dt.id WHERE d.id = ? AND d.createdBy = ? AND dt.currentGroup = 0");
+        $stmt->execute([$deTaiID, $gvID]);
+        if ($stmt->rowCount() > 0) {
+            $conn->prepare("UPDATE DeTai SET currentVersionID = NULL WHERE id = ?")->execute([$deTaiID]);
+            $conn->prepare("DELETE FROM DeTaiVersion WHERE deTaiID = ?")->execute([$deTaiID]);
+            $conn->prepare("DELETE FROM DeTai WHERE id = ?")->execute([$deTaiID]);
+        }
+        header("Location: detai.php?success=deleted");
+        exit();
+    } elseif ($action == 'lock') {
+        $detailID = $_POST['detail_id'];
+        // Khóa = Đặt giới hạn bằng đúng số nhóm hiện tại
+        $conn->prepare("UPDATE DeTaiDetail SET maxGroup = currentGroup WHERE id = ? AND id IN (SELECT detailID FROM DeTaiVersion v JOIN DeTai d ON v.deTaiID = d.id WHERE d.createdBy = ?)")->execute([$detailID, $gvID]);
+        header("Location: detai.php?success=locked");
         exit();
     }
 }
@@ -151,7 +169,7 @@ require_once '../includes/header.php';
     </li>
 </ul>
 
-<?php if (isset($_GET['success'])): ?>
+<?php if(isset($_GET['success'])): ?>
     <div class="alert alert-success">
         <i class="bi bi-check-circle-fill me-2"></i> Thao tác thành công!
     </div>
@@ -173,24 +191,24 @@ require_once '../includes/header.php';
                     </tr>
                 </thead>
                 <tbody>
-                    <?php if (count($deTais) > 0): ?>
-                        <?php foreach ($deTais as $dt): ?>
+                    <?php if(count($deTais) > 0): ?>
+                        <?php foreach($deTais as $dt): ?>
                             <tr>
                                 <td class="px-4 py-3 fw-semibold">
                                     <?= htmlspecialchars($dt['tenDeTai']) ?>
-                                    <?php if ($dt['loaiDeTai'] == 'DE_XUAT'): ?>
+                                    <?php if($dt['loaiDeTai'] == 'DE_XUAT'): ?>
                                         <div class="text-muted small fw-normal mt-1"><i class="bi bi-person"></i> Tạo bởi: <?= htmlspecialchars($dt['author']) ?></div>
                                     <?php endif; ?>
                                 </td>
                                 <td class="px-4 py-3"><?= htmlspecialchars($dt['tenHocPhan']) ?></td>
                                 <td class="px-4 py-3">
-                                    <?php if (!empty($dt['tenDotDangKy'])): ?>
+                                    <?php if(!empty($dt['tenDotDangKy'])): ?>
                                         <div class="fw-semibold text-primary" style="white-space: normal; max-width: 150px;"><?= htmlspecialchars($dt['tenDotDangKy']) ?></div>
-                                        <?php if ($dt['trangThaiDot'] == 'DANG_MO'): ?>
+                                        <?php if($dt['trangThaiDot'] == 'DANG_MO'): ?>
                                             <span class="badge bg-success mt-1">Đang mở</span>
-                                        <?php elseif ($dt['trangThaiDot'] == 'DA_DONG'): ?>
+                                        <?php elseif($dt['trangThaiDot'] == 'DA_DONG'): ?>
                                             <span class="badge bg-danger mt-1">Đã đóng</span>
-                                        <?php elseif ($dt['trangThaiDot'] == 'SAP_DIEN_RA'): ?>
+                                        <?php elseif($dt['trangThaiDot'] == 'SAP_DIEN_RA'): ?>
                                             <span class="badge bg-warning text-dark mt-1">Sắp diễn ra</span>
                                         <?php endif; ?>
                                     <?php else: ?>
@@ -198,7 +216,7 @@ require_once '../includes/header.php';
                                     <?php endif; ?>
                                 </td>
                                 <td class="px-4 py-3">
-                                    <?php if ($dt['loaiDeTai'] == 'GIANG_VIEN'): ?>
+                                    <?php if($dt['loaiDeTai'] == 'GIANG_VIEN'): ?>
                                         <span class="badge badge-primary">GV Tạo</span>
                                     <?php else: ?>
                                         <span class="badge bg-secondary">SV Đề xuất</span>
@@ -206,19 +224,11 @@ require_once '../includes/header.php';
                                 </td>
                                 <td class="px-4 py-3">
                                     <?php
-                                    switch ($dt['trangThai']) {
-                                        case 'DA_DUYET':
-                                            echo '<span class="badge badge-success">Đã duyệt</span>';
-                                            break;
-                                        case 'CHO_DUYET':
-                                            echo '<span class="badge badge-warning">Chờ duyệt</span>';
-                                            break;
-                                        case 'TU_CHOI':
-                                            echo '<span class="badge badge-danger">Từ chối</span>';
-                                            break;
-                                        case 'YEU_CAU_SUA':
-                                            echo '<span class="badge bg-info text-dark">Yêu cầu sửa</span>';
-                                            break;
+                                    switch($dt['trangThai']) {
+                                        case 'DA_DUYET': echo '<span class="badge badge-success">Đã duyệt</span>'; break;
+                                        case 'CHO_DUYET': echo '<span class="badge badge-warning">Chờ duyệt</span>'; break;
+                                        case 'TU_CHOI': echo '<span class="badge badge-danger">Từ chối</span>'; break;
+                                        case 'YEU_CAU_SUA': echo '<span class="badge bg-info text-dark">Yêu cầu sửa</span>'; break;
                                     }
                                     ?>
                                 </td>
@@ -227,10 +237,26 @@ require_once '../includes/header.php';
                                         <?= $dt['currentGroup'] ?> / <?= $dt['maxGroup'] ?>
                                     </span>
                                 </td>
-                                <td class="px-4 py-3 text-end">
-                                    <button class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#viewModal<?= $dt['detail_id'] ?>">
+                                <td class="px-4 py-3 text-end text-nowrap">
+                                    <button class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#viewModal<?= $dt['detail_id'] ?>" title="Chi tiết">
                                         <i class="bi bi-eye"></i>
                                     </button>
+                                    <?php if($dt['loaiDeTai'] == 'GIANG_VIEN'): ?>
+                                        <?php if($dt['currentGroup'] == 0): ?>
+                                            <form method="POST" class="d-inline" onsubmit="return confirm('Bạn có chắc chắn muốn xóa đề tài này?');">
+                                                <input type="hidden" name="action" value="delete">
+                                                <input type="hidden" name="deTaiID" value="<?= $dt['detai_id'] ?>">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa đề tài"><i class="bi bi-trash3"></i></button>
+                                            </form>
+                                        <?php endif; ?>
+                                        <?php if($dt['maxGroup'] > $dt['currentGroup']): ?>
+                                            <form method="POST" class="d-inline" onsubmit="return confirm('Khóa đề tài sẽ chốt số lượng nhóm hiện tại và không cho phép đăng ký thêm. Tiếp tục?');">
+                                                <input type="hidden" name="action" value="lock">
+                                                <input type="hidden" name="detail_id" value="<?= $dt['detail_id'] ?>">
+                                                <button type="submit" class="btn btn-sm btn-outline-warning" title="Khóa đăng ký"><i class="bi bi-lock-fill"></i></button>
+                                            </form>
+                                        <?php endif; ?>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
 
@@ -244,7 +270,7 @@ require_once '../includes/header.php';
                                         </div>
                                         <div class="modal-body">
                                             <h4 class="text-primary mb-3"><?= htmlspecialchars($dt['tenDeTai']) ?></h4>
-
+                                            
                                             <div class="mb-3 d-flex align-items-center">
                                                 <span class="fw-bold me-2">Số lượng nhóm tối đa được làm đề tài này:</span>
                                                 <form method="POST" class="d-inline-block m-0 p-0">
@@ -262,14 +288,14 @@ require_once '../includes/header.php';
                                                 <div class="p-3 bg-light rounded mt-2"><?= nl2br(htmlspecialchars($dt['moTa'])) ?></div>
                                             </div>
 
-                                            <?php if ($dt['loaiDeTai'] == 'DE_XUAT'): ?>
+                                            <?php if($dt['loaiDeTai'] == 'DE_XUAT'): ?>
                                                 <div class="mb-3">
                                                     <span class="fw-bold">Lý do đề xuất:</span>
                                                     <div class="p-3 bg-light border-start border-4 border-warning mt-2"><?= nl2br(htmlspecialchars($dt['lyDoDeXuat'])) ?></div>
                                                 </div>
                                             <?php endif; ?>
 
-                                            <?php if ($dt['loaiDeTai'] == 'DE_XUAT' && $dt['trangThai'] == 'CHO_DUYET'): ?>
+                                            <?php if($dt['loaiDeTai'] == 'DE_XUAT' && $dt['trangThai'] == 'CHO_DUYET'): ?>
                                                 <hr>
                                                 <form method="POST">
                                                     <input type="hidden" name="id" value="<?= $dt['detail_id'] ?>">
@@ -284,18 +310,18 @@ require_once '../includes/header.php';
                                                 </form>
                                             <?php endif; ?>
 
-                                            <?php if (isset($dt['versionHistory']) && count($dt['versionHistory']) > 1): ?>
+                                            <?php if(isset($dt['versionHistory']) && count($dt['versionHistory']) > 1): ?>
                                                 <hr class="my-4">
                                                 <h5 class="fw-bold text-secondary mb-3"><i class="bi bi-clock-history me-2"></i> Lịch sử chỉnh sửa của Nhóm</h5>
                                                 <div class="accordion shadow-sm" id="historyAccordionGV<?= $dt['detai_id'] ?>">
-                                                    <?php foreach ($dt['versionHistory'] as $index => $vh): ?>
-                                                        <?php if ($index == 0) continue; ?>
+                                                    <?php foreach($dt['versionHistory'] as $index => $vh): ?>
+                                                        <?php if($index == 0) continue; ?>
                                                         <div class="accordion-item">
                                                             <h2 class="accordion-header" id="headingGV<?= $dt['detai_id'] ?>_<?= $vh['version'] ?>">
                                                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseGV<?= $dt['detai_id'] ?>_<?= $vh['version'] ?>">
-                                                                    <span class="badge bg-secondary me-2">Phiên bản <?= $vh['version'] ?></span>
+                                                                    <span class="badge bg-secondary me-2">Phiên bản <?= $vh['version'] ?></span> 
                                                                     <?= date('d/m/Y H:i', strtotime($vh['createdAt'])) ?>
-                                                                    <?php if ($vh['trangThai'] == 'TU_CHOI'): ?>
+                                                                    <?php if($vh['trangThai'] == 'TU_CHOI'): ?>
                                                                         <span class="badge bg-danger ms-auto">Bị từ chối</span>
                                                                     <?php endif; ?>
                                                                 </button>
@@ -305,7 +331,7 @@ require_once '../includes/header.php';
                                                                     <div class="mb-2"><strong>Tên đề tài:</strong> <?= htmlspecialchars($vh['tenDeTai']) ?></div>
                                                                     <div class="mb-2"><strong>Mô tả:</strong> <?= nl2br(htmlspecialchars($vh['moTa'])) ?></div>
                                                                     <div class="mb-2"><strong>Lý do:</strong> <?= nl2br(htmlspecialchars($vh['lyDoDeXuat'])) ?></div>
-                                                                    <?php if ($vh['phanHoiGV']): ?>
+                                                                    <?php if($vh['phanHoiGV']): ?>
                                                                         <div class="mt-3 p-3 bg-white rounded border-start border-3 border-danger text-danger">
                                                                             <strong>Phản hồi GV:</strong><br>
                                                                             <?= nl2br(htmlspecialchars($vh['phanHoiGV'])) ?>
@@ -323,9 +349,7 @@ require_once '../includes/header.php';
                             </div>
                         <?php endforeach; ?>
                     <?php else: ?>
-                        <tr>
-                            <td colspan="7" class="text-center py-4 text-muted">Chưa có dữ liệu</td>
-                        </tr>
+                        <tr><td colspan="7" class="text-center py-4 text-muted">Chưa có dữ liệu</td></tr>
                     <?php endif; ?>
                 </tbody>
             </table>
@@ -349,14 +373,14 @@ require_once '../includes/header.php';
                         <label class="form-label fw-semibold">Tên đề tài</label>
                         <input type="text" class="form-control" name="tenDeTai" required>
                     </div>
-
+                    
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Gắn vào Đợt đăng ký</label>
                         <select class="form-select" name="dotDangKyID" required>
                             <option value="">-- Chọn đợt đăng ký --</option>
-                            <?php foreach ($dotDangKyList as $dot): ?>
+                            <?php foreach($dotDangKyList as $dot): ?>
                                 <option value="<?= $dot['id'] ?>" <?= $dot['trangThai'] == 'DA_DONG' ? 'disabled' : '' ?>>
-                                    <?= htmlspecialchars($dot['tenDot']) ?> (<?= htmlspecialchars($dot['tenHocPhan']) ?>)
+                                    <?= htmlspecialchars($dot['tenDot']) ?> (<?= htmlspecialchars($dot['tenHocPhan']) ?>) 
                                     <?= $dot['trangThai'] == 'DA_DONG' ? '- [ĐÃ ĐÓNG]' : '' ?>
                                 </option>
                             <?php endforeach; ?>

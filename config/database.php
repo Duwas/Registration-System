@@ -2,23 +2,21 @@
 // config/database.php
 session_start();
 
-class Database
-{
+class Database {
     private $host = "localhost";
-    private $db_name = "quanlydetai";
+    private $db_name = "cnw_k3_725105100";
     private $username = "root";
     private $password = "123456"; // User specified 123456 for Laragon
     public $conn;
 
-    public function getConnection()
-    {
+    public function getConnection() {
         $this->conn = null;
         try {
             $this->conn = new PDO("mysql:host=" . $this->host . ";dbname=" . $this->db_name . ";charset=utf8mb4", $this->username, $this->password);
             $this->conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
             // Fetch mode object
             $this->conn->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_OBJ);
-        } catch (PDOException $exception) {
+        } catch(PDOException $exception) {
             echo "Lỗi kết nối cơ sở dữ liệu: " . $exception->getMessage();
         }
         return $this->conn;
@@ -45,3 +43,4 @@ if (isset($_SESSION['user_id'])) {
         $tempConn->exec("UPDATE DotDangKy SET trangThai = 'SAP_DIEN_RA' WHERE ngayBatDau > NOW() AND trangThai != 'SAP_DIEN_RA'");
     }
 }
+?>

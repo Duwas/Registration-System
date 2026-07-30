@@ -20,11 +20,21 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $action = $_POST['action'] ?? '';
     if ($action == 'add_sv') {
         $svIDs = $_POST['sv_ids'] ?? [];
+        
+        $stmtHP = $conn->prepare("SELECT hocPhanID FROM LopHocPhan WHERE id = ?");
+        $stmtHP->execute([$lopHocPhanID]);
+        $currHocPhanID = $stmtHP->fetchColumn();
+
         foreach ($svIDs as $svID) {
             try {
-                $query = "INSERT INTO DanhSachLop (lopHocPhanID, taiKhoanID) VALUES (?, ?)";
-                $stmt = $conn->prepare($query);
-                $stmt->execute([$lopHocPhanID, $svID]);
+                // Kiểm tra xem sinh viên đã học lớp khác của cùng Học phần này chưa
+                $checkStmt = $conn->prepare("SELECT COUNT(*) FROM DanhSachLop d JOIN LopHocPhan l ON d.lopHocPhanID = l.id WHERE d.taiKhoanID = ? AND l.hocPhanID = ?");
+                $checkStmt->execute([$svID, $currHocPhanID]);
+                if ($checkStmt->fetchColumn() == 0) {
+                    $query = "INSERT INTO DanhSachLop (lopHocPhanID, taiKhoanID) VALUES (?, ?)";
+                    $stmt = $conn->prepare($query);
+                    $stmt->execute([$lopHocPhanID, $svID]);
+                }
             } catch (PDOException $e) {
                 // Bỏ qua lỗi trùng lặp (đã xử lý ở UI)
             }
@@ -50,10 +60,12 @@ $stmt = $conn->prepare($query);
 $stmt->execute([$lopHocPhanID]);
 $danhSachSV = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Lấy danh sách tất cả SV chưa có trong lớp này (để thêm)
+// Lấy danh sách tất cả SV chưa có trong Lớp nào thuộc Học phần này
 $queryAll = "SELECT id, username, lop FROM TaiKhoan 
              WHERE role = 1 AND status = 1 AND id NOT IN (
-                 SELECT taiKhoanID FROM DanhSachLop WHERE lopHocPhanID = ?
+                 SELECT d.taiKhoanID FROM DanhSachLop d
+                 JOIN LopHocPhan l ON d.lopHocPhanID = l.id
+                 WHERE l.hocPhanID = (SELECT hocPhanID FROM LopHocPhan WHERE id = ?)
              )";
 $stmtAll = $conn->prepare($queryAll);
 $stmtAll->execute([$lopHocPhanID]);

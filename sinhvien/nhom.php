@@ -70,6 +70,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $tenNhom = $_POST['tenNhom'];
         $gioiHan = (int)$_POST['gioiHan'];
         
+        // Kiểm tra trùng tên nhóm
+        $checkName = $conn->prepare("SELECT id FROM Nhom WHERE tenNhom = ? AND lopHocPhanID = ?");
+        $checkName->execute([$tenNhom, $lopID]);
+        if ($checkName->rowCount() > 0) {
+            header("Location: nhom.php?lop_id=$lopID&error=" . urlencode("Tên nhóm đã tồn tại trong lớp này!"));
+            exit();
+        }
+
         $conn->beginTransaction();
         try {
             $qGroup = "INSERT INTO Nhom (tenNhom, lopHocPhanID, truongNhomID, gioiHanThanhVien) VALUES (?, ?, ?, ?)";
@@ -90,8 +98,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         }
     } elseif ($action == 'leave_group') {
         $nhomID = $_POST['nhomID'];
-        // Nếu là trưởng nhóm, xoá luôn nhóm
-        // Nếu là thành viên, chỉ xoá ThanhVienNhom
+        // Check if group is locked (has topic)
+        $checkTopic = $conn->prepare("SELECT COUNT(*) FROM DangKyDeTai WHERE nhomID = ?");
+        $checkTopic->execute([$nhomID]);
+        if ($checkTopic->fetchColumn() > 0) {
+            header("Location: nhom.php?lop_id=$lopID&error=" . urlencode("Nhóm đã đăng ký đề tài, không thể rời nhóm!"));
+            exit();
+        }
+
         $checkRole = $conn->prepare("SELECT truongNhomID FROM Nhom WHERE id = ?");
         $checkRole->execute([$nhomID]);
         $nhomInfo = $checkRole->fetch(PDO::FETCH_ASSOC);
@@ -116,6 +130,22 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $nhomID = $_POST['nhomID'];
         $svVaoID = $_POST['svID'];
         
+        $checkTopic = $conn->prepare("SELECT COUNT(*) FROM DangKyDeTai WHERE nhomID = ?");
+        $checkTopic->execute([$nhomID]);
+        if ($checkTopic->fetchColumn() > 0) {
+            header("Location: nhom.php?lop_id=$lopID&error=" . urlencode("Nhóm đã đăng ký đề tài, không thể thêm thành viên!"));
+            exit();
+        }
+
+        // Check if group is full
+        $stmtLimit = $conn->prepare("SELECT gioiHanThanhVien, (SELECT COUNT(*) FROM ThanhVienNhom WHERE nhomID = n.id) as currentMembers FROM Nhom n WHERE id = ?");
+        $stmtLimit->execute([$nhomID]);
+        $limitInfo = $stmtLimit->fetch(PDO::FETCH_ASSOC);
+        if ($limitInfo['currentMembers'] >= $limitInfo['gioiHanThanhVien']) {
+            header("Location: nhom.php?lop_id=$lopID&error=" . urlencode("Nhóm đã đầy!"));
+            exit();
+        }
+        
         $conn->beginTransaction();
         try {
             $conn->prepare("UPDATE DonXinVaoNhom SET trangThai = 1 WHERE id = ?")->execute([$reqID]);
@@ -137,6 +167,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     } elseif ($action == 'update_group_limit') {
         $nhomID = $_POST['nhomID'];
         $gioiHan = $_POST['gioiHanThanhVien'];
+        
+        $checkTopic = $conn->prepare("SELECT COUNT(*) FROM DangKyDeTai WHERE nhomID = ?");
+        $checkTopic->execute([$nhomID]);
+        if ($checkTopic->fetchColumn() > 0) {
+            header("Location: nhom.php?lop_id=$lopID&error=" . urlencode("Nhóm đã đăng ký đề tài, không thể đổi giới hạn!"));
+            exit();
+        }
+
         $stmt = $conn->prepare("SELECT truongNhomID FROM Nhom WHERE id = ?");
         $stmt->execute([$nhomID]);
         $nhom = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -149,6 +187,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     } elseif ($action == 'remove_member') {
         $nhomID = $_POST['nhomID'];
         $thanhVienID = $_POST['thanhVienID'];
+        
+        $checkTopic = $conn->prepare("SELECT COUNT(*) FROM DangKyDeTai WHERE nhomID = ?");
+        $checkTopic->execute([$nhomID]);
+        if ($checkTopic->fetchColumn() > 0) {
+            header("Location: nhom.php?lop_id=$lopID&error=" . urlencode("Nhóm đã đăng ký đề tài, không thể xóa thành viên!"));
+            exit();
+        }
+
         // Check if current user is leader
         $stmt = $conn->prepare("SELECT truongNhomID FROM Nhom WHERE id = ?");
         $stmt->execute([$nhomID]);
@@ -167,17 +213,41 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     } elseif ($action == 'invite_member') {
         $svToInvite = $_POST['svID'];
         $nhomID = $_POST['nhomID'];
-        $conn->prepare("INSERT INTO LoiMoiVaoNhom (nhomID, taiKhoanID) VALUES (?, ?)")->execute([$nhomID, $svToInvite]);
+        
+        $checkTopic = $conn->prepare("SELECT COUNT(*) FROM DangKyDeTai WHERE nhomID = ?");
+        $checkTopic->execute([$nhomID]);
+        if ($checkTopic->fetchColumn() > 0) {
+            header("Location: nhom.php?lop_id=$lopID&error=" . urlencode("Nhóm đã đăng ký đề tài, không thể mời thành viên!"));
+            exit();
+        }
+
+        $conn->prepare("INSERT INTO LoiMoiNhom (nhomID, taiKhoanID, trangThai) VALUES (?, ?, 'CHO')")->execute([$nhomID, $svToInvite]);
         header("Location: nhom.php?lop_id=$lopID&success=invited");
         exit();
     } elseif ($action == 'accept_invite') {
         $inviteID = $_POST['inviteID'];
         $nhomID = $_POST['nhomID'];
+        
+        $checkTopic = $conn->prepare("SELECT COUNT(*) FROM DangKyDeTai WHERE nhomID = ?");
+        $checkTopic->execute([$nhomID]);
+        if ($checkTopic->fetchColumn() > 0) {
+            header("Location: nhom.php?lop_id=$lopID&error=" . urlencode("Nhóm đã đăng ký đề tài, không thể tham gia!"));
+            exit();
+        }
+
+        $stmtLimit = $conn->prepare("SELECT gioiHanThanhVien, (SELECT COUNT(*) FROM ThanhVienNhom WHERE nhomID = n.id) as currentMembers FROM Nhom n WHERE id = ?");
+        $stmtLimit->execute([$nhomID]);
+        $limitInfo = $stmtLimit->fetch(PDO::FETCH_ASSOC);
+        if ($limitInfo['currentMembers'] >= $limitInfo['gioiHanThanhVien']) {
+            header("Location: nhom.php?lop_id=$lopID&error=" . urlencode("Nhóm đã đầy!"));
+            exit();
+        }
+
         $conn->beginTransaction();
         try {
-            $conn->prepare("UPDATE LoiMoiVaoNhom SET trangThai = 1 WHERE id = ?")->execute([$inviteID]);
+            $conn->prepare("UPDATE LoiMoiNhom SET trangThai = 'CHAP_NHAN' WHERE id = ?")->execute([$inviteID]);
             $conn->prepare("INSERT INTO ThanhVienNhom (nhomID, taiKhoanID) VALUES (?, ?)")->execute([$nhomID, $svID]);
-            $conn->prepare("UPDATE LoiMoiVaoNhom SET trangThai = 2 WHERE taiKhoanID = ? AND id != ? AND nhomID IN (SELECT id FROM Nhom WHERE lopHocPhanID = ?)")->execute([$svID, $inviteID, $lopID]);
+            $conn->prepare("UPDATE LoiMoiNhom SET trangThai = 'TU_CHOI' WHERE taiKhoanID = ? AND id != ? AND nhomID IN (SELECT id FROM Nhom WHERE lopHocPhanID = ?)")->execute([$svID, $inviteID, $lopID]);
             // Tự động huỷ bỏ tất cả các đơn xin vào nhóm
             $conn->prepare("UPDATE DonXinVaoNhom SET trangThai = 2 WHERE taiKhoanID = ? AND nhomID IN (SELECT id FROM Nhom WHERE lopHocPhanID = ?)")->execute([$svID, $lopID]);
             $conn->commit();
@@ -188,7 +258,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         }
     } elseif ($action == 'reject_invite') {
         $inviteID = $_POST['inviteID'];
-        $conn->prepare("UPDATE LoiMoiVaoNhom SET trangThai = 2 WHERE id = ?")->execute([$inviteID]);
+        $conn->prepare("UPDATE LoiMoiNhom SET trangThai = 'TU_CHOI' WHERE id = ?")->execute([$inviteID]);
         header("Location: nhom.php?lop_id=$lopID&success=invite_rejected");
         exit();
     }
@@ -211,7 +281,7 @@ $otherGroups = [];
 
 if ($myGroup) {
     // Lấy danh sách thành viên nhóm
-    $qMembers = "SELECT tv.*, t.username, t.email 
+    $qMembers = "SELECT tv.id as tvID, tv.nhomID, tv.vaiTro, t.id as taiKhoanID, t.username, t.email 
                  FROM ThanhVienNhom tv 
                  JOIN TaiKhoan t ON tv.taiKhoanID = t.id 
                  WHERE tv.nhomID = ?";
@@ -230,7 +300,7 @@ if ($myGroup) {
 
         // Lấy danh sách SV chưa có nhóm trong lớp này để mời
         $qAvail = "SELECT t.id, t.username, t.email,
-                          (SELECT trangThai FROM LoiMoiVaoNhom WHERE nhomID = ? AND taiKhoanID = t.id ORDER BY id DESC LIMIT 1) as inviteStatus
+                          (SELECT trangThai FROM LoiMoiNhom WHERE nhomID = ? AND taiKhoanID = t.id ORDER BY id DESC LIMIT 1) as inviteStatus
                    FROM DanhSachLop d
                    JOIN TaiKhoan t ON d.taiKhoanID = t.id
                    WHERE d.lopHocPhanID = ? AND t.id NOT IN (
@@ -239,15 +309,24 @@ if ($myGroup) {
         $stmtAvail = $conn->prepare($qAvail);
         $stmtAvail->execute([$myGroup['id'], $lopID, $lopID]);
         $availableStudents = $stmtAvail->fetchAll(PDO::FETCH_ASSOC);
+
+        // Lấy danh sách lời mời đã gửi
+        $qSent = "SELECT l.id, t.username, t.email, l.trangThai
+                  FROM LoiMoiNhom l
+                  JOIN TaiKhoan t ON l.taiKhoanID = t.id
+                  WHERE l.nhomID = ?";
+        $stmtSent = $conn->prepare($qSent);
+        $stmtSent->execute([$myGroup['id']]);
+        $sentInvites = $stmtSent->fetchAll(PDO::FETCH_ASSOC);
     }
 } else {
     // Lấy danh sách lời mời nhận được
     $qInvites = "SELECT l.id as inviteID, l.nhomID, n.tenNhom, t.username as truongNhom,
                         (SELECT COUNT(*) FROM ThanhVienNhom WHERE nhomID = n.id) as currentMembers, n.gioiHanThanhVien
-                 FROM LoiMoiVaoNhom l
+                 FROM LoiMoiNhom l
                  JOIN Nhom n ON l.nhomID = n.id
                  JOIN TaiKhoan t ON n.truongNhomID = t.id
-                 WHERE l.taiKhoanID = ? AND n.lopHocPhanID = ? AND l.trangThai = 0";
+                 WHERE l.taiKhoanID = ? AND n.lopHocPhanID = ? AND l.trangThai = 'CHO'";
     $stmtInv = $conn->prepare($qInvites);
     $stmtInv->execute([$svID, $lopID]);
     $myInvites = $stmtInv->fetchAll(PDO::FETCH_ASSOC);
@@ -308,13 +387,13 @@ require_once '../includes/header.php';
                                         <span class="small text-muted"><?= htmlspecialchars($mb['email']) ?></span>
                                     </div>
                                 </div>
-                                <?php if($mb['id'] == $myGroup['truongNhomID']): ?>
+                                <?php if($mb['taiKhoanID'] == $myGroup['truongNhomID']): ?>
                                     <span class="badge bg-primary rounded-pill"><i class="bi bi-star-fill me-1"></i> Trưởng nhóm</span>
                                 <?php elseif($myGroup['truongNhomID'] == $svID): ?>
                                     <form method="POST" onsubmit="return confirm('Xác nhận đuổi thành viên này khỏi nhóm?');">
                                         <input type="hidden" name="action" value="remove_member">
                                         <input type="hidden" name="nhomID" value="<?= $myGroup['id'] ?>">
-                                        <input type="hidden" name="thanhVienID" value="<?= $mb['id'] ?>">
+                                        <input type="hidden" name="thanhVienID" value="<?= $mb['taiKhoanID'] ?>">
                                         <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> Đuổi</button>
                                     </form>
                                 <?php endif; ?>
@@ -391,9 +470,9 @@ require_once '../includes/header.php';
                                         <span class="fw-bold d-block"><?= htmlspecialchars($sv['username']) ?></span>
                                         <span class="small text-muted"><?= htmlspecialchars($sv['email']) ?></span>
                                     </div>
-                                    <?php if($sv['inviteStatus'] === 0): ?>
+                                    <?php if($sv['inviteStatus'] === 'CHO'): ?>
                                         <button class="btn btn-sm btn-secondary disabled">Đã mời</button>
-                                    <?php elseif($sv['inviteStatus'] === 2): ?>
+                                    <?php elseif($sv['inviteStatus'] === 'TU_CHOI'): ?>
                                         <button class="btn btn-sm btn-danger disabled" title="Đã từ chối">Từ chối</button>
                                     <?php elseif(count($members) < $myGroup['gioiHanThanhVien']): ?>
                                         <form method="POST">
@@ -408,6 +487,33 @@ require_once '../includes/header.php';
                         </ul>
                     <?php else: ?>
                         <div class="p-4 text-center text-muted small">Tất cả sinh viên trong lớp đều đã có nhóm.</div>
+                    <?php endif; ?>
+                </div>
+            </div>
+            
+            <!-- Lời mời đã gửi -->
+            <div class="card border-0 shadow-sm mt-4">
+                <div class="card-header bg-white py-3">
+                    <h6 class="mb-0 fw-bold">Lời mời đã gửi</h6>
+                </div>
+                <div class="card-body p-0">
+                    <?php if(isset($sentInvites) && count($sentInvites) > 0): ?>
+                        <ul class="list-group list-group-flush" style="max-height: 200px; overflow-y: auto;">
+                            <?php foreach($sentInvites as $si): ?>
+                                <li class="list-group-item p-3 d-flex justify-content-between align-items-center">
+                                    <span class="fw-bold"><?= htmlspecialchars($si['username']) ?></span>
+                                    <?php if($si['trangThai'] == 'CHO'): ?>
+                                        <span class="badge bg-warning text-dark">Chờ phản hồi</span>
+                                    <?php elseif($si['trangThai'] == 'CHAP_NHAN'): ?>
+                                        <span class="badge bg-success">Đã đồng ý</span>
+                                    <?php elseif($si['trangThai'] == 'TU_CHOI'): ?>
+                                        <span class="badge bg-danger">Đã từ chối</span>
+                                    <?php endif; ?>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php else: ?>
+                        <div class="p-4 text-center text-muted small">Chưa gửi lời mời nào.</div>
                     <?php endif; ?>
                 </div>
             </div>

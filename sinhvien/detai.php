@@ -183,6 +183,26 @@ if ($selectedNhomID) {
                 } catch(Exception $e) {
                     $conn->rollBack();
                 }
+            } elseif ($myRegistration && $action == 'cancel_registration') {
+                $deTaiID = $myRegistration['deTaiID'];
+                $conn->beginTransaction();
+                try {
+                    if ($myRegistration['loaiDeTai'] == 'GIANG_VIEN') {
+                        $conn->prepare("UPDATE DeTaiDetail SET currentGroup = currentGroup - 1 WHERE id IN (SELECT detailID FROM DeTaiVersion WHERE deTaiID = ?)")->execute([$deTaiID]);
+                    } else {
+                        // Xóa đề xuất (DeTai, DeTaiVersion, detail có mồ côi thì kệ hoặc có trigger, ở đây chỉ xóa DeTai)
+                        $conn->prepare("UPDATE DeTai SET currentVersionID = NULL WHERE id = ?")->execute([$deTaiID]);
+                        $conn->prepare("DELETE FROM DeTaiVersion WHERE deTaiID = ?")->execute([$deTaiID]);
+                        $conn->prepare("DELETE FROM DeTai WHERE id = ?")->execute([$deTaiID]);
+                    }
+                    $conn->prepare("DELETE FROM DangKyDeTai WHERE nhomID = ?")->execute([$selectedNhomID]);
+                    
+                    $conn->commit();
+                    header("Location: detai.php?nhom_id=$selectedNhomID&success=cancelled");
+                    exit();
+                } catch(Exception $e) {
+                    $conn->rollBack();
+                }
             }
         }
     }
@@ -285,6 +305,13 @@ require_once '../includes/header.php';
                     </div>
                 <?php endif; ?>
 
+                <?php if($activeDot): ?>
+                    <form method="POST" class="mt-3" onsubmit="return confirm('Bạn có chắc chắn muốn hủy đăng ký đề tài này? \nLưu ý: Bạn chỉ có thể hủy khi Đợt đăng ký còn đang mở.');">
+                        <input type="hidden" name="action" value="cancel_registration">
+                        <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-x-circle me-1"></i> Hủy đăng ký / Rút lại đề tài</button>
+                    </form>
+                <?php endif; ?>
+
                 <?php if($myRegistration['detail_trangThai'] == 'TU_CHOI' && $myRegistration['loaiDeTai'] == 'DE_XUAT' && $activeDot): ?>
                     <hr class="my-4">
                     <h5 class="fw-bold text-primary mb-3"><i class="bi bi-pencil-square me-2"></i> Chỉnh sửa Đề xuất gửi lại Giảng viên</h5>
@@ -381,7 +408,7 @@ require_once '../includes/header.php';
                                             <?php if($dt['currentGroup'] >= $dt['maxGroup']): ?>
                                                 <button class="btn btn-sm btn-light disabled">Đã đủ số lượng</button>
                                             <?php else: ?>
-                                                <form method="POST" onsubmit="return confirm('Xác nhận đăng ký đề tài này?');">
+                                                <form method="POST" onsubmit="return handleRegisterSubmit(this);">
                                                     <input type="hidden" name="action" value="register_gv">
                                                     <input type="hidden" name="deTaiID" value="<?= $dt['id'] ?>">
                                                     <button type="submit" class="btn btn-sm btn-primary">Đăng ký đề tài này</button>
@@ -406,7 +433,7 @@ require_once '../includes/header.php';
                         <div class="card-body">
                             <?php if($activeDot['choPhepDeXuat']): ?>
                                 <p class="text-muted small">Nhóm của bạn có thể tự đề xuất một đề tài khác ngoài danh sách của Giảng viên. Đề tài sẽ cần được Giảng viên phê duyệt.</p>
-                                <form method="POST">
+                                <form method="POST" onsubmit="return handleProposeSubmit(this);">
                                     <input type="hidden" name="action" value="propose">
                                     <div class="mb-3">
                                         <label class="form-label fw-semibold">Tên đề tài đề xuất</label>
@@ -443,5 +470,26 @@ require_once '../includes/header.php';
         <?php endif; ?>
     <?php endif; ?>
 <?php endif; ?>
+
+<script>
+function handleRegisterSubmit(form) {
+    if (confirm('Xác nhận đăng ký đề tài này?')) {
+        let btn = form.querySelector('button[type="submit"]');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Đang xử lý...';
+        return true;
+    }
+    return false;
+}
+function handleProposeSubmit(form) {
+    let btn = form.querySelector('button[type="submit"]');
+    // Change button state to prevent double click
+    setTimeout(() => {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="bi bi-hourglass-split me-1"></i> Đang gửi...';
+    }, 10);
+    return true;
+}
+</script>
 
 <?php require_once '../includes/footer.php'; ?>

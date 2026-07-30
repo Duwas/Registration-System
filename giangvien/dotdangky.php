@@ -63,6 +63,20 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $conn->prepare("UPDATE DotDangKy SET soThanhVienMin = ?, soThanhVienMax = ? WHERE id = ? AND taiKhoanID = ?")->execute([$min, $max, $id, $gvID]);
         header("Location: dotdangky.php?success=limits_updated");
         exit();
+    } elseif ($action == 'edit_dot') {
+        $id = $_POST['id'];
+        $tenDot = $_POST['tenDot'];
+        $ngayBatDau = $_POST['ngayBatDau'];
+        $ngayKetThuc = $_POST['ngayKetThuc'];
+        // Tính lại trạng thái
+        $now = date('Y-m-d H:i:s');
+        $trangThai = 'SAP_DIEN_RA';
+        if ($now >= $ngayBatDau && $now <= $ngayKetThuc) $trangThai = 'DANG_MO';
+        elseif ($now > $ngayKetThuc) $trangThai = 'DA_DONG';
+
+        $conn->prepare("UPDATE DotDangKy SET tenDot = ?, ngayBatDau = ?, ngayKetThuc = ?, trangThai = ? WHERE id = ? AND taiKhoanID = ?")->execute([$tenDot, $ngayBatDau, $ngayKetThuc, $trangThai, $id, $gvID]);
+        header("Location: dotdangky.php?success=updated");
+        exit();
     }
 }
 
@@ -153,7 +167,8 @@ require_once '../includes/header.php';
                                     }
                                     ?>
                                 </td>
-                                <td class="px-4 py-3 text-end">
+                                <td class="px-4 py-3 text-end text-nowrap">
+                                    <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editModal<?= $dot['id'] ?>"><i class="bi bi-pencil"></i></button>
                                     <form method="POST" class="d-inline" onsubmit="return confirm('Bạn có chắc chắn muốn xoá đợt này?');">
                                         <input type="hidden" name="action" value="delete">
                                         <input type="hidden" name="id" value="<?= $dot['id'] ?>">
@@ -161,6 +176,45 @@ require_once '../includes/header.php';
                                     </form>
                                 </td>
                             </tr>
+                            
+                            <!-- Modal Sửa -->
+                            <div class="modal fade" id="editModal<?= $dot['id'] ?>" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <form method="POST">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title fw-bold">Sửa Đợt đăng ký</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <input type="hidden" name="action" value="edit_dot">
+                                                <input type="hidden" name="id" value="<?= $dot['id'] ?>">
+                                                
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Tên đợt đăng ký</label>
+                                                    <input type="text" class="form-control" name="tenDot" value="<?= htmlspecialchars($dot['tenDot']) ?>" required>
+                                                </div>
+                                                
+                                                <div class="row">
+                                                    <div class="col-md-6 mb-3">
+                                                        <label class="form-label fw-semibold">Thời gian bắt đầu</label>
+                                                        <input type="datetime-local" class="form-control" name="ngayBatDau" value="<?= date('Y-m-d\TH:i', strtotime($dot['ngayBatDau'])) ?>" required>
+                                                    </div>
+                                                    <div class="col-md-6 mb-3">
+                                                        <label class="form-label fw-semibold">Thời gian kết thúc</label>
+                                                        <input type="datetime-local" class="form-control" name="ngayKetThuc" value="<?= date('Y-m-d\TH:i', strtotime($dot['ngayKetThuc'])) ?>" required>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                                                <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr><td colspan="6" class="text-center py-4 text-muted">Chưa có đợt đăng ký nào.</td></tr>
