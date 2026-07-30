@@ -60,26 +60,24 @@ if ($selectedNhomID) {
         }
 
         // Tìm đợt đăng ký đang mở cho lớp này
-        $now = date('Y-m-d H:i:s');
         $qDot = "SELECT d.* 
                  FROM DotDangKy d
                  JOIN DotDangKy_LopHocPhan dl ON d.id = dl.dotDangKyID
-                 WHERE dl.lopHocPhanID = ? AND d.ngayBatDau <= ? AND d.ngayKetThuc >= ?
+                 WHERE dl.lopHocPhanID = ? AND d.trangThai = 'DANG_MO'
                  LIMIT 1";
         $stmtDot = $conn->prepare($qDot);
-        $stmtDot->execute([$activeGroup['lopHocPhanID'], $now, $now]);
+        $stmtDot->execute([$activeGroup['lopHocPhanID']]);
         $activeDot = $stmtDot->fetch(PDO::FETCH_ASSOC);
 
         if ($activeDot && !$myRegistration) {
             // Lấy danh sách đề tài GV
             $qDT = "SELECT d.id, dt.tenDeTai, dt.moTa, dt.maxGroup, dt.currentGroup 
                     FROM DeTai d
-                    JOIN DeTai_LopHocPhan dl ON d.id = dl.deTaiID
                     JOIN DeTaiVersion v ON d.currentVersionID = v.id
                     JOIN DeTaiDetail dt ON v.detailID = dt.id
-                    WHERE dl.lopHocPhanID = ? AND d.loaiDeTai = 'GIANG_VIEN' AND dt.trangThai = 'DA_DUYET'";
+                    WHERE d.dotDangKyID = ? AND d.loaiDeTai = 'GIANG_VIEN' AND dt.trangThai = 'DA_DUYET'";
             $stmtDT = $conn->prepare($qDT);
-            $stmtDT->execute([$activeGroup['lopHocPhanID']]);
+            $stmtDT->execute([$activeDot['id']]);
             $deTaiList = $stmtDT->fetchAll(PDO::FETCH_ASSOC);
         }
 
@@ -126,9 +124,9 @@ if ($selectedNhomID) {
                         $detailID = $conn->lastInsertId();
 
                         // Insert DeTai
-                        $qDeTai = "INSERT INTO DeTai (taiKhoanID, loaiDeTai, createdBy) VALUES (?, 'DE_XUAT', ?)";
+                        $qDeTai = "INSERT INTO DeTai (taiKhoanID, loaiDeTai, dotDangKyID, createdBy) VALUES (?, 'DE_XUAT', ?, ?)";
                         $stmtDT = $conn->prepare($qDeTai);
-                        $stmtDT->execute([$activeDot['taiKhoanID'], $svID]);
+                        $stmtDT->execute([$activeDot['taiKhoanID'], $activeDot['id'], $svID]);
                         $deTaiID = $conn->lastInsertId();
 
                         // Insert Version
@@ -138,9 +136,6 @@ if ($selectedNhomID) {
 
                         // Update DeTai currentVersion
                         $conn->prepare("UPDATE DeTai SET currentVersionID = ? WHERE id = ?")->execute([$verID, $deTaiID]);
-
-                        // Insert into DeTai_LopHocPhan
-                        $conn->prepare("INSERT INTO DeTai_LopHocPhan (deTaiID, lopHocPhanID) VALUES (?, ?)")->execute([$deTaiID, $activeGroup['lopHocPhanID']]);
 
                         // Insert DangKyDeTai (CHO_DUYET)
                         $conn->prepare("INSERT INTO DangKyDeTai (nhomID, deTaiID, trangThai) VALUES (?, ?, 'CHO_DUYET')")->execute([$selectedNhomID, $deTaiID]);
@@ -163,7 +158,7 @@ if ($selectedNhomID) {
                     // Find max version
                     $stmtV = $conn->prepare("SELECT MAX(version) as maxV FROM DeTaiVersion WHERE deTaiID = ?");
                     $stmtV->execute([$deTaiID]);
-                    $maxV = $stmtV  ->fetch(PDO::FETCH_ASSOC)['maxV'] + 1;
+                    $maxV = $stmtV->fetch(PDO::FETCH_ASSOC)['maxV'] + 1;
 
                     // Insert new DeTaiDetail
                     $qDetail = "INSERT INTO DeTaiDetail (tenDeTai, hocPhanID, moTa, lyDoDeXuat, trangThai, maxGroup, currentGroup) VALUES (?, ?, ?, ?, 'CHO_DUYET', 1, 1)";

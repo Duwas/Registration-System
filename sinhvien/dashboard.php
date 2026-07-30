@@ -16,9 +16,9 @@ $qLop = "SELECT l.id as lophocphan_id, l.maLop, l.tenLop, h.tenHocPhan
          JOIN HocPhan h ON l.hocPhanID = h.id
          WHERE d.taiKhoanID = ?";
 $stmtLop = $conn->prepare($qLop);
-$stmtLop->execute([$svID]); 
+$stmtLop->execute([$svID]);
 $lopList = $stmtLop->fetchAll(PDO::FETCH_ASSOC);
-    
+
 // Lấy thông tin nhóm của sinh viên (hiện tại)
 $qNhom = "SELECT n.id, n.tenNhom, n.lopHocPhanID, tv.vaiTro 
           FROM ThanhVienNhom tv

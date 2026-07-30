@@ -5,9 +5,9 @@ session_start();
 class Database
 {
     private $host = "localhost";
-    private $db_name = "cnw_k3_725105100";
+    private $db_name = "quanlydetai";
     private $username = "root";
-    private $password = "123456"; 
+    private $password = "123456"; // User specified 123456 for Laragon
     public $conn;
 
     public function getConnection()
@@ -38,5 +38,10 @@ if (isset($_SESSION['user_id'])) {
             header("Location: ../index.php?error=deleted");
             exit();
         }
+
+        // Auto-update DotDangKy statuses
+        $tempConn->exec("UPDATE DotDangKy SET trangThai = 'DA_DONG' WHERE ngayKetThuc < NOW() AND trangThai != 'DA_DONG'");
+        $tempConn->exec("UPDATE DotDangKy SET trangThai = 'DANG_MO' WHERE ngayBatDau <= NOW() AND ngayKetThuc >= NOW() AND trangThai != 'DANG_MO'");
+        $tempConn->exec("UPDATE DotDangKy SET trangThai = 'SAP_DIEN_RA' WHERE ngayBatDau > NOW() AND trangThai != 'SAP_DIEN_RA'");
     }
 }

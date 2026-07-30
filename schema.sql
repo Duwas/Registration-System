@@ -130,10 +130,12 @@ CREATE TABLE DeTai (
     id INT AUTO_INCREMENT PRIMARY KEY,
     taiKhoanID INT COMMENT 'GV phụ trách',
     loaiDeTai ENUM('GIANG_VIEN', 'DE_XUAT') NOT NULL,
+    dotDangKyID INT,
     currentVersionID INT,
     createdBy INT NOT NULL,
     createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (taiKhoanID) REFERENCES TaiKhoan(id) ON DELETE SET NULL,
+    FOREIGN KEY (dotDangKyID) REFERENCES DotDangKy(id) ON DELETE SET NULL,
     FOREIGN KEY (createdBy) REFERENCES TaiKhoan(id) ON DELETE CASCADE
 );
 
