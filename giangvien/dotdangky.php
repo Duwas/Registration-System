@@ -51,11 +51,34 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         }
     } elseif ($action == 'delete') {
         $id = $_POST['id'];
-        $query = "DELETE FROM DotDangKy WHERE id = ? AND taiKhoanID = ?";
-        $stmt = $conn->prepare($query);
-        $stmt->execute([$id, $gvID]);
-        header("Location: dotdangky.php?success=deleted");
-        exit();
+        
+        $conn->beginTransaction();
+        try {
+            // Lấy danh sách DeTaiDetail của đợt này để xóa
+            $stmtDetails = $conn->prepare("SELECT v.detailID FROM DeTaiVersion v JOIN DeTai d ON v.deTaiID = d.id WHERE d.dotDangKyID = ?");
+            $stmtDetails->execute([$id]);
+            $details = $stmtDetails->fetchAll(PDO::FETCH_COLUMN);
+            
+            // Hủy khóa ngoại tạm thời nếu cần, hoặc gỡ currentVersionID trước khi xóa
+            $conn->prepare("UPDATE DeTai SET currentVersionID = NULL WHERE dotDangKyID = ?")->execute([$id]);
+            $conn->prepare("DELETE FROM DeTai WHERE dotDangKyID = ?")->execute([$id]);
+            
+            if (!empty($details)) {
+                $placeholders = implode(',', array_fill(0, count($details), '?'));
+                $conn->prepare("DELETE FROM DeTaiDetail WHERE id IN ($placeholders)")->execute($details);
+            }
+            
+            $query = "DELETE FROM DotDangKy WHERE id = ? AND taiKhoanID = ?";
+            $stmt = $conn->prepare($query);
+            $stmt->execute([$id, $gvID]);
+            
+            $conn->commit();
+            header("Location: dotdangky.php?success=deleted");
+            exit();
+        } catch(PDOException $e) {
+            $conn->rollBack();
+            die($e->getMessage());
+        }
     } elseif ($action == 'update_dot_limits') {
         $id = $_POST['id'];
         $min = $_POST['soThanhVienMin'];

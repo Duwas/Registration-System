@@ -43,9 +43,32 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         exit();
     } elseif ($action == 'remove_sv') {
         $id = $_POST['id'];
-        $query = "DELETE FROM DanhSachLop WHERE id = ?";
-        $stmt = $conn->prepare($query);
-        $stmt->execute([$id]);
+        
+        // Find student ID and class ID
+        $stmtInfo = $conn->prepare("SELECT taiKhoanID, lopHocPhanID FROM DanhSachLop WHERE id = ?");
+        $stmtInfo->execute([$id]);
+        $info = $stmtInfo->fetch(PDO::FETCH_ASSOC);
+        
+        if ($info) {
+            $svID = $info['taiKhoanID'];
+            $lopID = $info['lopHocPhanID'];
+            
+            // Nếu là trưởng nhóm, xoá luôn nhóm (cascade sẽ lo phần còn lại)
+            $conn->prepare("DELETE FROM Nhom WHERE truongNhomID = ? AND lopHocPhanID = ?")->execute([$svID, $lopID]);
+            
+            // Xoá khỏi các nhóm khác trong lớp này với tư cách thành viên
+            $conn->prepare("DELETE FROM ThanhVienNhom WHERE taiKhoanID = ? AND nhomID IN (SELECT id FROM Nhom WHERE lopHocPhanID = ?)")->execute([$svID, $lopID]);
+            
+            // Xóa lời mời, đơn xin vào nhóm liên quan đến sinh viên này trong lớp này
+            $conn->prepare("DELETE FROM LoiMoiNhom WHERE taiKhoanID = ? AND nhomID IN (SELECT id FROM Nhom WHERE lopHocPhanID = ?)")->execute([$svID, $lopID]);
+            $conn->prepare("DELETE FROM DonXinVaoNhom WHERE taiKhoanID = ? AND nhomID IN (SELECT id FROM Nhom WHERE lopHocPhanID = ?)")->execute([$svID, $lopID]);
+
+            // Cuối cùng xoá khỏi DanhSachLop
+            $query = "DELETE FROM DanhSachLop WHERE id = ?";
+            $stmt = $conn->prepare($query);
+            $stmt->execute([$id]);
+        }
+        
         header("Location: danhsachlop.php?id=$lopHocPhanID&success=removed");
         exit();
     }

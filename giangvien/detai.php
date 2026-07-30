@@ -84,12 +84,31 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     } elseif ($action == 'delete') {
         $deTaiID = $_POST['deTaiID'];
         // Chỉ xóa được nếu chưa có nhóm nào
-        $stmt = $conn->prepare("SELECT d.id FROM DeTai d JOIN DeTaiVersion v ON d.currentVersionID = v.id JOIN DeTaiDetail dt ON v.detailID = dt.id WHERE d.id = ? AND d.createdBy = ? AND dt.currentGroup = 0");
+        $stmt = $conn->prepare("SELECT d.id, v.detailID FROM DeTai d JOIN DeTaiVersion v ON d.currentVersionID = v.id JOIN DeTaiDetail dt ON v.detailID = dt.id WHERE d.id = ? AND d.createdBy = ? AND dt.currentGroup = 0");
         $stmt->execute([$deTaiID, $gvID]);
-        if ($stmt->rowCount() > 0) {
-            $conn->prepare("UPDATE DeTai SET currentVersionID = NULL WHERE id = ?")->execute([$deTaiID]);
-            $conn->prepare("DELETE FROM DeTaiVersion WHERE deTaiID = ?")->execute([$deTaiID]);
-            $conn->prepare("DELETE FROM DeTai WHERE id = ?")->execute([$deTaiID]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        
+        if ($row) {
+            // Lấy tất cả detailID của các version thuộc đề tài này
+            $stmtAllDetails = $conn->prepare("SELECT detailID FROM DeTaiVersion WHERE deTaiID = ?");
+            $stmtAllDetails->execute([$deTaiID]);
+            $allDetails = $stmtAllDetails->fetchAll(PDO::FETCH_COLUMN);
+
+            $conn->beginTransaction();
+            try {
+                $conn->prepare("UPDATE DeTai SET currentVersionID = NULL WHERE id = ?")->execute([$deTaiID]);
+                $conn->prepare("DELETE FROM DeTaiVersion WHERE deTaiID = ?")->execute([$deTaiID]);
+                $conn->prepare("DELETE FROM DeTai WHERE id = ?")->execute([$deTaiID]);
+                
+                if (!empty($allDetails)) {
+                    $placeholders = implode(',', array_fill(0, count($allDetails), '?'));
+                    $conn->prepare("DELETE FROM DeTaiDetail WHERE id IN ($placeholders)")->execute($allDetails);
+                }
+                
+                $conn->commit();
+            } catch (Exception $e) {
+                $conn->rollBack();
+            }
         }
         header("Location: detai.php?success=deleted");
         exit();
@@ -255,6 +274,10 @@ require_once '../includes/header.php';
                                                 <input type="hidden" name="detail_id" value="<?= $dt['detail_id'] ?>">
                                                 <button type="submit" class="btn btn-sm btn-outline-warning" title="Khóa đăng ký"><i class="bi bi-lock-fill"></i></button>
                                             </form>
+                                        <?php else: ?>
+                                            <button type="button" class="btn btn-sm btn-outline-success" title="Mở khóa / Tăng giới hạn nhóm" onclick="unlockTopic(<?= $dt['detail_id'] ?>, <?= $dt['currentGroup'] ?>)">
+                                                <i class="bi bi-unlock-fill"></i>
+                                            </button>
                                         <?php endif; ?>
                                     <?php endif; ?>
                                 </td>
@@ -408,6 +431,24 @@ require_once '../includes/header.php';
     </div>
 </div>
 
-
+<script>
+function unlockTopic(detailID, currentGroup) {
+    let newMax = prompt("Nhập số lượng nhóm tối đa mới cho đề tài này (hiện tại đã có " + currentGroup + " nhóm):", currentGroup + 1);
+    if (newMax !== null) {
+        newMax = parseInt(newMax);
+        if (!isNaN(newMax) && newMax > currentGroup) {
+            let form = document.createElement('form');
+            form.method = 'POST';
+            form.innerHTML = '<input type="hidden" name="action" value="update_max_group">' +
+                             '<input type="hidden" name="detail_id" value="' + detailID + '">' +
+                             '<input type="hidden" name="maxGroup" value="' + newMax + '">';
+            document.body.appendChild(form);
+            form.submit();
+        } else {
+            alert("Số lượng mới phải hợp lệ và lớn hơn số nhóm hiện tại!");
+        }
+    }
+}
+</script>
 
 <?php require_once '../includes/footer.php'; ?>

@@ -48,6 +48,31 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $stmt->execute([$id]);
         header("Location: taikhoan.php?role=$role&success=deleted");
         exit();
+    } elseif ($action == 'edit_account') {
+        $id = $_POST['id'];
+        $role = $_POST['role_filter'];
+        $email = $_POST['email'];
+        $soDienThoai = $_POST['soDienThoai'] ?? null;
+        $lop = $_POST['lop'] ?? null;
+        $boMon = $_POST['boMon'] ?? null;
+        $password = !empty($_POST['password']) ? password_hash($_POST['password'], PASSWORD_DEFAULT) : null;
+        
+        try {
+            if ($password) {
+                $query = "UPDATE TaiKhoan SET email = ?, soDienThoai = ?, lop = ?, boMon = ?, password = ? WHERE id = ?";
+                $stmt = $conn->prepare($query);
+                $stmt->execute([$email, $soDienThoai, $lop, $boMon, $password, $id]);
+            } else {
+                $query = "UPDATE TaiKhoan SET email = ?, soDienThoai = ?, lop = ?, boMon = ? WHERE id = ?";
+                $stmt = $conn->prepare($query);
+                $stmt->execute([$email, $soDienThoai, $lop, $boMon, $id]);
+            }
+            header("Location: taikhoan.php?role=$role&success=edited");
+            exit();
+        } catch(PDOException $e) {
+            header("Location: taikhoan.php?role=$role&error=" . urlencode("Email đã tồn tại!"));
+            exit();
+        }
     }
 }
 
@@ -138,9 +163,10 @@ require_once '../includes/header.php';
                                     <?php endif; ?>
                                 </td>
                                 <td class="px-4 py-3 text-muted small"><?= date('d/m/Y', strtotime($tk['createdAt'])) ?></td>
-                                <td class="px-4 py-3 text-end">
+                                <td class="px-4 py-3 text-end text-nowrap">
                                     <?php if($tk['username'] != 'admin'): ?>
-                                    <form method="POST" class="d-inline" onsubmit="return confirm('Thay đổi trạng thái tài khoản này?');">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editModal<?= $tk['id'] ?>" title="Chỉnh sửa"><i class="bi bi-pencil-square"></i></button>
+                                    <form method="POST" class="d-inline ms-1" onsubmit="return confirm('Thay đổi trạng thái tài khoản này?');">
                                         <input type="hidden" name="action" value="toggle_status">
                                         <input type="hidden" name="id" value="<?= $tk['id'] ?>">
                                         <input type="hidden" name="status" value="<?= $tk['status'] ?>">
@@ -160,6 +186,57 @@ require_once '../includes/header.php';
                                     <?php endif; ?>
                                 </td>
                             </tr>
+
+                            <!-- Modal Sửa -->
+                            <?php if($tk['username'] != 'admin'): ?>
+                            <div class="modal fade text-start" id="editModal<?= $tk['id'] ?>" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <form method="POST">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title fw-bold">Sửa Tài khoản: <?= htmlspecialchars($tk['username']) ?></h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <input type="hidden" name="action" value="edit_account">
+                                                <input type="hidden" name="id" value="<?= $tk['id'] ?>">
+                                                <input type="hidden" name="role_filter" value="<?= $filter_role ?>">
+                                                
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Email</label>
+                                                    <input type="email" class="form-control" name="email" value="<?= htmlspecialchars($tk['email'] ?? '') ?>" required>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Mật khẩu mới (Để trống nếu không đổi)</label>
+                                                    <input type="password" class="form-control" name="password" placeholder="***">
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Số điện thoại</label>
+                                                    <input type="text" class="form-control" name="soDienThoai" value="<?= htmlspecialchars($tk['soDienThoai'] ?? '') ?>">
+                                                </div>
+                                                
+                                                <?php if($filter_role == 1): ?>
+                                                    <div class="mb-3">
+                                                        <label class="form-label fw-semibold">Lớp</label>
+                                                        <input type="text" class="form-control" name="lop" value="<?= htmlspecialchars($tk['lop'] ?? '') ?>">
+                                                    </div>
+                                                <?php elseif($filter_role == 2): ?>
+                                                    <div class="mb-3">
+                                                        <label class="form-label fw-semibold">Bộ môn</label>
+                                                        <input type="text" class="form-control" name="boMon" value="<?= htmlspecialchars($tk['boMon'] ?? '') ?>">
+                                                    </div>
+                                                <?php endif; ?>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                                                <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                            <?php endif; ?>
+
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr><td colspan="7" class="text-center py-4 text-muted">Chưa có dữ liệu</td></tr>
