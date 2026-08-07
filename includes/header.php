@@ -21,19 +21,19 @@
         </div>
         <ul class="sidebar-menu">
             <?php if($_SESSION['role'] == 3): // Admin ?>
-                <li><a href="../admin/dashboard.php"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a></li>
-                <li><a href="../admin/hocphan.php"><i class="bi bi-journal-bookmark me-2"></i> QL Học phần</a></li>
-                <li><a href="../admin/lophocphan.php"><i class="bi bi-diagram-3 me-2"></i> QL Lớp học phần</a></li>
-                <li><a href="../admin/taikhoan.php"><i class="bi bi-people me-2"></i> QL Tài khoản</a></li>
+                <li><a href="<?= isset($is_root) ? '' : '../' ?>dashboard.php"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a></li>
+                <li><a href="<?= isset($is_root) ? '' : '../' ?>admin/hocphan.php"><i class="bi bi-journal-bookmark me-2"></i> QL Học phần</a></li>
+                <li><a href="<?= isset($is_root) ? '' : '../' ?>lophocphan.php"><i class="bi bi-diagram-3 me-2"></i> QL Lớp học phần</a></li>
+                <li><a href="<?= isset($is_root) ? '' : '../' ?>admin/taikhoan.php"><i class="bi bi-people me-2"></i> QL Tài khoản</a></li>
             <?php elseif($_SESSION['role'] == 2): // Giảng viên ?>
-                <li><a href="../giangvien/dashboard.php"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a></li>
-                <li><a href="../giangvien/lophocphan.php"><i class="bi bi-diagram-3 me-2"></i> Lớp phụ trách</a></li>
-                <li><a href="../giangvien/dotdangky.php"><i class="bi bi-calendar-event me-2"></i> Đợt đăng ký</a></li>
-                <li><a href="../giangvien/detai.php"><i class="bi bi-list-task me-2"></i> Quản lý Đề tài</a></li>
+                <li><a href="<?= isset($is_root) ? '' : '../' ?>dashboard.php"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a></li>
+                <li><a href="<?= isset($is_root) ? '' : '../' ?>lophocphan.php"><i class="bi bi-diagram-3 me-2"></i> Lớp phụ trách</a></li>
+                <li><a href="<?= isset($is_root) ? '' : '../' ?>giangvien/dotdangky.php"><i class="bi bi-calendar-event me-2"></i> Đợt đăng ký</a></li>
+                <li><a href="<?= isset($is_root) ? '' : '../' ?>giangvien/detai.php"><i class="bi bi-list-task me-2"></i> Quản lý Đề tài</a></li>
             <?php elseif($_SESSION['role'] == 1): // Sinh viên ?>
-                <li><a href="../sinhvien/dashboard.php"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a></li>
-                <li><a href="../sinhvien/nhom.php"><i class="bi bi-people me-2"></i> Nhóm của tôi</a></li>
-                <li><a href="../sinhvien/detai.php"><i class="bi bi-journal-text me-2"></i> Đăng ký đề tài</a></li>
+                <li><a href="<?= isset($is_root) ? '' : '../' ?>dashboard.php"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a></li>
+                <li><a href="<?= isset($is_root) ? '' : '../' ?>sinhvien/nhom.php"><i class="bi bi-people me-2"></i> Nhóm của tôi</a></li>
+                <li><a href="<?= isset($is_root) ? '' : '../' ?>sinhvien/detai.php"><i class="bi bi-journal-text me-2"></i> Đăng ký đề tài</a></li>
             <?php endif; ?>
         </ul>
     </aside>
@@ -55,7 +55,7 @@
                 <ul class="dropdown-menu dropdown-menu-end shadow border-0">
                     <li><a class="dropdown-item" href="#"><i class="bi bi-person me-2"></i> Hồ sơ</a></li>
                     <li><hr class="dropdown-divider"></li>
-                    <li><a class="dropdown-item text-danger" href="../logout.php"><i class="bi bi-box-arrow-right me-2"></i> Đăng xuất</a></li>
+                    <li><a class="dropdown-item text-danger" href="<?= isset($is_root) ? '' : '../' ?>logout.php"><i class="bi bi-box-arrow-right me-2"></i> Đăng xuất</a></li>
                 </ul>
             </div>
         </header>

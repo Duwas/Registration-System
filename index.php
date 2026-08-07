@@ -22,10 +22,7 @@ if (isset($_SESSION['user_id'])) {
 
 // Chuyển hướng người dùng đã đăng nhập vào các thư mục tương ứng
 if (isset($_SESSION['user_id'])) {
-    $role = $_SESSION['role'];
-    if ($role == 3) header("Location: admin/dashboard.php");
-    elseif ($role == 2) header("Location: giangvien/dashboard.php");
-    else header("Location: sinhvien/dashboard.php");
+    header("Location: dashboard.php");
     exit();
 }
 
@@ -54,9 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     $_SESSION['role'] = $row['role'];
 
                     // Chuyển hướng
-                    if ($row['role'] == 3) header("Location: admin/dashboard.php");
-                    elseif ($row['role'] == 2) header("Location: giangvien/dashboard.php");
-                    else header("Location: sinhvien/dashboard.php");
+                    header("Location: dashboard.php");
                     exit();
                 } else {
                     $error = "Mật khẩu không chính xác.";
